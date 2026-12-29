@@ -133,6 +133,11 @@ public interface ITomeKnowledge {
 
     void setWard(int ward);
 
+    /** How many times a player has paid to replace this villager's bounty. */
+    int getRerolls();
+
+    void setRerolls(int rerolls);
+
     /** Opens another slot. */
     void unlockSlot();
 
@@ -143,7 +148,7 @@ public interface ITomeKnowledge {
      * What this villager is demanding before it opens its next slot, or an empty list when
      * it has not been asked yet.
      *
-     * <p>Live: delivering into it mutates these entries. Never re-rolled once set.
+     * <p>Live: delivering into it mutates these entries. Replaced only by a reroll.
      */
     List<BountyItem> getRequest();
 

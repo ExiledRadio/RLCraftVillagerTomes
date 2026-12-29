@@ -78,7 +78,8 @@ public class ModConfig {
 
     private static final List<String> ORDER_SLOTS = Arrays.asList(
             "LOCK_SLOTS", "REQUEST_ITEMS_BASE", "REQUEST_ITEMS_PER_SLOT", "REQUEST_ITEMS_MAX",
-            "REQUEST_TIER_WEIGHTS", "QUEST_LOG_CAPACITY");
+            "REQUEST_TIER_WEIGHTS", "MAX_REROLLS", "REROLL_COST_ITEM", "REROLL_COST_COUNT",
+            "QUEST_LOG_CAPACITY");
 
     private static final List<String> ORDER_CHANCE = Arrays.asList(
             "ENABLE_CHANCE", "BASE_SUCCESS_CHANCE", "CHANCE_PER_SLOT", "MAX_SUCCESS_CHANCE",
@@ -193,6 +194,9 @@ public class ModConfig {
     };
     /** 0 = no limit beyond {@code QuestLog.HARD_CAP}. */
     public static int QUEST_LOG_CAPACITY = 0;
+    public static int MAX_REROLLS = 3;
+    public static String REROLL_COST_ITEM = "minecraft:emerald_block";
+    public static int REROLL_COST_COUNT = 1;
 
     // chance
     public static boolean ENABLE_CHANCE = false;
@@ -1214,6 +1218,20 @@ public class ModConfig {
         QUEST_LOG_CAPACITY = config.getInt(
                 "QUEST_LOG_CAPACITY", CATEGORY_SLOTS, 0, 0, 1000,
                 QUEST_LOG_CAPACITY_COMMENT);
+
+        MAX_REROLLS = config.getInt(
+                "MAX_REROLLS", CATEGORY_SLOTS, 3, 0, 100,
+                "How many times each villager's bounty can be rerolled from its scroll, in\n"
+                        + "total over its life, not per slot. Items already delivered to the\n"
+                        + "rerolled request are lost. 0 removes the Reroll button.");
+
+        REROLL_COST_ITEM = config.getString(
+                "REROLL_COST_ITEM", CATEGORY_SLOTS, "minecraft:emerald_block",
+                "What a reroll costs, as modid:item or modid:item:meta.");
+
+        REROLL_COST_COUNT = config.getInt(
+                "REROLL_COST_COUNT", CATEGORY_SLOTS, 1, 0, 64,
+                "How many of REROLL_COST_ITEM a reroll takes. 0 makes rerolls free.");
     }
 
     private static final String MAX_CHANCE_PER_SLOT_COMMENT =

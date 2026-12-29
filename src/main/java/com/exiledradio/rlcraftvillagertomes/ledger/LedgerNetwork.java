@@ -38,6 +38,8 @@ public final class LedgerNetwork {
         CHANNEL.registerMessage(WardCycleHandler.class, WardCycleMessage.class, 3, Side.SERVER);
         CHANNEL.registerMessage(NoteHandler.class, NoteMessage.class, 4, Side.CLIENT);
         CHANNEL.registerMessage(NoticeHandler.class, NoticeMessage.class, 5, Side.CLIENT);
+        CHANNEL.registerMessage(RerollHandler.class, RerollMessage.class, 6, Side.SERVER);
+        CHANNEL.registerMessage(BountyKeyHandler.class, BountyKeyMessage.class, 7, Side.SERVER);
     }
 
     // ------------------------------------------------------------------ ward
@@ -174,6 +176,81 @@ public final class LedgerNetwork {
         @Override
         public IMessage onMessage(NoticeMessage message, MessageContext ctx) {
             RLCraftVillagerTomes.proxy.showNotice(message.tone, message.json);
+            return null;
+        }
+    }
+
+    /** The Reroll button on a bounty scroll was clicked. */
+    public static final class RerollMessage implements IMessage {
+        public int entityId;
+
+        public RerollMessage() {
+        }
+
+        public RerollMessage(int entityId) {
+            this.entityId = entityId;
+        }
+
+        @Override
+        public void fromBytes(ByteBuf buf) {
+            entityId = buf.readInt();
+        }
+
+        @Override
+        public void toBytes(ByteBuf buf) {
+            buf.writeInt(entityId);
+        }
+    }
+
+    public static final class RerollHandler implements IMessageHandler<RerollMessage, IMessage> {
+        @Override
+        public IMessage onMessage(final RerollMessage message, MessageContext ctx) {
+            final EntityPlayerMP player = ctx.getServerHandler().player;
+            player.getServerWorld().addScheduledTask(new Runnable() {
+                @Override
+                public void run() {
+                    com.exiledradio.rlcraftvillagertomes.bounty.SlotRequests.reroll(
+                            player, message.entityId);
+                }
+            });
+            return null;
+        }
+    }
+
+    /** The bounty key was pressed while looking at a villager. */
+    public static final class BountyKeyMessage implements IMessage {
+        public int entityId;
+
+        public BountyKeyMessage() {
+        }
+
+        public BountyKeyMessage(int entityId) {
+            this.entityId = entityId;
+        }
+
+        @Override
+        public void fromBytes(ByteBuf buf) {
+            entityId = buf.readInt();
+        }
+
+        @Override
+        public void toBytes(ByteBuf buf) {
+            buf.writeInt(entityId);
+        }
+    }
+
+    public static final class BountyKeyHandler
+            implements IMessageHandler<BountyKeyMessage, IMessage> {
+        @Override
+        public IMessage onMessage(final BountyKeyMessage message, MessageContext ctx) {
+            final EntityPlayerMP player = ctx.getServerHandler().player;
+            player.getServerWorld().addScheduledTask(new Runnable() {
+                @Override
+                public void run() {
+                    com.exiledradio.rlcraftvillagertomes.TomeLearningHandler.showBounty(
+                            player, message.entityId);
+                }
+            });
             return null;
         }
     }

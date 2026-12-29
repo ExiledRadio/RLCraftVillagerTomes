@@ -333,8 +333,8 @@ public class CommandVillagerTomes extends CommandBase {
      * Throws away the outstanding demand and rolls a fresh one.
      *
      * <p>The only way to see what the band weights actually produce without finding a new
-     * villager each time. Deliberately an op command: a request never re-rolls in play, and
-     * that is the whole reason an unaffordable villager is one you walk away from.
+     * villager each time. Free, and does not count against MAX_REROLLS: players reroll from
+     * the scroll for a price, and only a few times.
      */
     private void executeReroll(MinecraftServer server, ICommandSender sender)
             throws CommandException {

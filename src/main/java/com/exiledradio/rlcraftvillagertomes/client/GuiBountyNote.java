@@ -5,6 +5,7 @@ import com.exiledradio.rlcraftvillagertomes.bounty.BountyItem;
 import com.exiledradio.rlcraftvillagertomes.bounty.BountyNote;
 import com.exiledradio.rlcraftvillagertomes.bounty.ItemPattern;
 import com.exiledradio.rlcraftvillagertomes.bounty.SlotRequests;
+import com.exiledradio.rlcraftvillagertomes.ledger.LedgerNetwork;
 import com.exiledradio.rlcraftvillagertomes.ledger.ModContent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.audio.PositionedSoundRecord;
@@ -56,8 +57,17 @@ public class GuiBountyNote extends GuiScreen implements NoticeTarget {
 
     private static final int ROW_H = 18;
 
-    private final BountyNote note;
-    private final String title;
+    private static final int BUTTON_H = 14;
+    private static final int BUTTON_FILL = 0x38FFF8E6;
+    private static final int BUTTON_HOVER = 0x60FFF8E6;
+    private static final int BUTTON_EDGE = 0x80806040;
+
+    private BountyNote note;
+    private String title;
+    /** The Reroll button's box, set while drawing; width 0 when there is none. */
+    private int rerollX, rerollY, rerollW;
+    /** Set once a reroll is sent, so a double-click cannot pay twice. */
+    private boolean rerollSent;
 
     private long openedAt;
     private long closingAt;
@@ -83,6 +93,19 @@ public class GuiBountyNote extends GuiScreen implements NoticeTarget {
         return new TextComponentString(json == null ? "Villager" : json);
     }
 
+    /** The villager this scroll belongs to. */
+    public int entityId() {
+        return note.entityId;
+    }
+
+    /** A fresh note for the same villager - after a reroll - replaces this one in place. */
+    public void replace(BountyNote fresh) {
+        note = fresh;
+        title = parseName(fresh.name).getFormattedText();
+        rerollSent = false;
+        layout();
+    }
+
     @Override
     public boolean doesGuiPauseGame() {
         return false;
@@ -92,6 +115,7 @@ public class GuiBountyNote extends GuiScreen implements NoticeTarget {
     public void showNotice(byte tone, String text) {
         note.banner = text;
         note.bannerTone = tone;
+        rerollSent = false;
         layout();
     }
 
@@ -140,6 +164,9 @@ public class GuiBountyNote extends GuiScreen implements NoticeTarget {
         if (!note.ward.isEmpty()) {
             h += 6 + 10;
         }
+        if (note.rerollsLeft > 0) {
+            h += BUTTON_H + 8;
+        }
         return h + 10 + 10 + 10;
     }
 
@@ -185,12 +212,16 @@ public class GuiBountyNote extends GuiScreen implements NoticeTarget {
         int bottom = top + reveal;
 
         ItemStack hovered = ItemStack.EMPTY;
+        java.util.List<String> tip = null;
         if (reveal > 0) {
             scissor(paperX, top, PAPER_W, reveal);
             GL11.glEnable(GL11.GL_SCISSOR_TEST);
             drawPaper(paperX, paperY);
-            hovered = drawContent(paperX + PAD_X, paperY, mouseX, mouseY,
-                    p >= 1.0F && closingAt == 0L);
+            boolean interactive = p >= 1.0F && closingAt == 0L;
+            hovered = drawContent(paperX + PAD_X, paperY, mouseX, mouseY, interactive);
+            if (interactive && overReroll(mouseX, mouseY)) {
+                tip = rerollTip();
+            }
             GL11.glDisable(GL11.GL_SCISSOR_TEST);
         }
 
@@ -201,6 +232,82 @@ public class GuiBountyNote extends GuiScreen implements NoticeTarget {
         // Last, so the rolled ends never paint over a tooltip.
         if (!hovered.isEmpty()) {
             renderToolTip(hovered, mouseX, mouseY);
+        } else if (tip != null) {
+            drawHoveringText(tip, mouseX, mouseY);
+        }
+    }
+
+    // ----------------------------------------------------------------- reroll
+
+    private BountyItem cost() {
+        if (note.costItem.isEmpty() || note.costCount <= 0) {
+            return null;
+        }
+        return new BountyItem(new ResourceLocation(note.costItem), note.costMeta,
+                note.costCount, 0);
+    }
+
+    private boolean canAfford() {
+        BountyItem cost = cost();
+        return cost == null || mc.player.capabilities.isCreativeMode
+                || SlotRequests.countDeliverable(mc.player, cost) >= cost.getRequired();
+    }
+
+    private boolean overReroll(int mouseX, int mouseY) {
+        return rerollW > 0 && mouseX >= rerollX && mouseX < rerollX + rerollW
+                && mouseY >= rerollY && mouseY < rerollY + BUTTON_H;
+    }
+
+    private java.util.List<String> rerollTip() {
+        java.util.List<String> tip = new java.util.ArrayList<String>();
+        tip.add("Reroll this request");
+        BountyItem cost = cost();
+        tip.add("\u00a77Costs " + (cost == null ? "nothing"
+                : cost.getRequired() + " " + cost.displayName()));
+        tip.add("\u00a77" + note.rerollsLeft + (note.rerollsLeft == 1 ? " reroll" : " rerolls")
+                + " left on this villager");
+        tip.add("\u00a7cItems already delivered are lost");
+        if (!canAfford()) {
+            tip.add("\u00a7cYou can't afford it");
+        }
+        return tip;
+    }
+
+    private void drawReroll(int x, int w, int y, int mouseX, int mouseY) {
+        BountyItem cost = cost();
+        String label = "Reroll";
+        ItemStack icon = cost == null ? ItemStack.EMPTY : iconFor(cost);
+        String count = cost == null ? "" : " x" + cost.getRequired();
+        int textW = fontRenderer.getStringWidth(label)
+                + (icon.isEmpty() ? 0 : 4 + 16 + fontRenderer.getStringWidth(count));
+        rerollW = textW + 12;
+        rerollX = x + (w - rerollW) / 2;
+        rerollY = y;
+        boolean afford = canAfford();
+        boolean hot = afford && !rerollSent && overReroll(mouseX, mouseY);
+        drawRect(rerollX, rerollY, rerollX + rerollW, rerollY + BUTTON_H,
+                hot ? BUTTON_HOVER : BUTTON_FILL);
+        drawRect(rerollX, rerollY, rerollX + rerollW, rerollY + 1, BUTTON_EDGE);
+        drawRect(rerollX, rerollY + BUTTON_H - 1, rerollX + rerollW, rerollY + BUTTON_H,
+                BUTTON_EDGE);
+        drawRect(rerollX, rerollY, rerollX + 1, rerollY + BUTTON_H, BUTTON_EDGE);
+        drawRect(rerollX + rerollW - 1, rerollY, rerollX + rerollW, rerollY + BUTTON_H,
+                BUTTON_EDGE);
+        int color = afford && !rerollSent ? INK : DONE_TEXT;
+        int tx = rerollX + 6;
+        fontRenderer.drawString(label, tx, rerollY + 3, color);
+        if (!icon.isEmpty()) {
+            int ix = tx + fontRenderer.getStringWidth(label) + 4;
+            GlStateManager.pushMatrix();
+            // A full 16px icon is taller than the button; draw it at three quarters.
+            GlStateManager.translate(ix, rerollY + 1, 0);
+            GlStateManager.scale(0.75F, 0.75F, 1.0F);
+            RenderHelper.enableGUIStandardItemLighting();
+            itemRender.renderItemAndEffectIntoGUI(icon, 0, 0);
+            RenderHelper.disableStandardItemLighting();
+            GlStateManager.disableLighting();
+            GlStateManager.popMatrix();
+            fontRenderer.drawString(count, ix + 12, rerollY + 3, color);
         }
     }
 
@@ -286,6 +393,11 @@ public class GuiBountyNote extends GuiScreen implements NoticeTarget {
             ly += 6;
             centered("Warded: " + note.ward, x, w, ly, INK_SOFT);
             ly += 10;
+        }
+
+        rerollW = 0;
+        if (note.rerollsLeft > 0 && !note.full && !note.wanted.isEmpty()) {
+            drawReroll(x, w, y + paperH - 22 - BUTTON_H, mouseX, mouseY);
         }
 
         String[] hints = note.full
@@ -386,12 +498,23 @@ public class GuiBountyNote extends GuiScreen implements NoticeTarget {
 
     @Override
     protected void mouseClicked(int mouseX, int mouseY, int button) {
+        if (button == 0 && closingAt == 0L && overReroll(mouseX, mouseY)) {
+            if (!rerollSent && canAfford()) {
+                rerollSent = true;
+                mc.getSoundHandler().playSound(PositionedSoundRecord.getMasterRecord(
+                        net.minecraft.init.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                LedgerNetwork.CHANNEL.sendToServer(
+                        new LedgerNetwork.RerollMessage(note.entityId));
+            }
+            return;
+        }
         close();
     }
 
     @Override
     protected void keyTyped(char typedChar, int keyCode) {
-        if (keyCode == 1 || mc.gameSettings.keyBindInventory.isActiveAndMatches(keyCode)) {
+        if (keyCode == 1 || mc.gameSettings.keyBindInventory.isActiveAndMatches(keyCode)
+                || (keyCode != 0 && BountyKey.KEY.getKeyCode() == keyCode)) {
             close();
         }
     }

@@ -14,6 +14,7 @@ public class ClientProxy extends CommonProxy {
     public void preInit() {
         ClientRegistry.bindTileEntitySpecialRenderer(TileLedgerLectern.class,
                 new LecternBookRenderer());
+        BountyKey.register();
     }
 
     @Override
@@ -64,8 +65,16 @@ public class ClientProxy extends CommonProxy {
         mc.addScheduledTask(new Runnable() {
             @Override
             public void run() {
-                mc.displayGuiScreen(new GuiBountyNote(
-                        com.exiledradio.rlcraftvillagertomes.bounty.BountyNote.fromTag(tag)));
+                com.exiledradio.rlcraftvillagertomes.bounty.BountyNote note =
+                        com.exiledradio.rlcraftvillagertomes.bounty.BountyNote.fromTag(tag);
+                // A reroll answers with the same villager's new note: swap it into the open
+                // scroll instead of unrolling it all over again.
+                if (mc.currentScreen instanceof GuiBountyNote
+                        && ((GuiBountyNote) mc.currentScreen).entityId() == note.entityId) {
+                    ((GuiBountyNote) mc.currentScreen).replace(note);
+                    return;
+                }
+                mc.displayGuiScreen(new GuiBountyNote(note));
             }
         });
     }

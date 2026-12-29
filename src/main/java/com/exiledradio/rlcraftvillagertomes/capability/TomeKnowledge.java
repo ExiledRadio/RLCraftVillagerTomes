@@ -185,6 +185,18 @@ public class TomeKnowledge implements ITomeKnowledge {
         this.ward = ward;
     }
 
+    private int rerolls;
+
+    @Override
+    public int getRerolls() {
+        return rerolls;
+    }
+
+    @Override
+    public void setRerolls(int rerolls) {
+        this.rerolls = Math.max(0, rerolls);
+    }
+
     private final List<BountyItem> request = new ArrayList<BountyItem>();
 
     @Override

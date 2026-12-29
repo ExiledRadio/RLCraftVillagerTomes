@@ -57,6 +57,14 @@ public final class BountyNote {
     public String banner = "";
     /** A {@code Feedback} tone for the banner. */
     public byte bannerTone;
+    /** The villager's entity id, for the Reroll button. */
+    public int entityId;
+    /** Rerolls this villager has left; 0 hides the button. */
+    public int rerollsLeft;
+    /** What a reroll costs, or an empty item name when it is free. */
+    public String costItem = "";
+    public int costMeta;
+    public int costCount;
 
     // ------------------------------------------------------------------ server
 
@@ -86,6 +94,18 @@ public final class BountyNote {
                         : plainName(enchantment);
                 note.bonuses.add(new Bonus(label, bonus,
                         ModConfig.getTotalChance(unlocked, bonus, banked)));
+            }
+        }
+        note.entityId = villager.getEntityId();
+        if (!note.full && !note.wanted.isEmpty()) {
+            note.rerollsLeft = SlotRequests.rerollsLeft(tomes);
+        }
+        if (ModConfig.REROLL_COST_COUNT > 0) {
+            BountyItem cost = SlotRequests.rerollCost();
+            if (cost != null) {
+                note.costItem = cost.getItemName().toString();
+                note.costMeta = cost.getMeta();
+                note.costCount = cost.getRequired();
             }
         }
         WardMode ward = WardMode.of(tomes.getWard());
@@ -137,6 +157,11 @@ public final class BountyNote {
         tag.setString("ward", ward);
         tag.setString("banner", banner);
         tag.setByte("tone", bannerTone);
+        tag.setInteger("entity", entityId);
+        tag.setInteger("rerolls", rerollsLeft);
+        tag.setString("costItem", costItem);
+        tag.setInteger("costMeta", costMeta);
+        tag.setInteger("costCount", costCount);
         return tag;
     }
 
@@ -167,6 +192,11 @@ public final class BountyNote {
         note.ward = tag.getString("ward");
         note.banner = tag.getString("banner");
         note.bannerTone = tag.getByte("tone");
+        note.entityId = tag.getInteger("entity");
+        note.rerollsLeft = tag.getInteger("rerolls");
+        note.costItem = tag.getString("costItem");
+        note.costMeta = tag.getInteger("costMeta");
+        note.costCount = tag.getInteger("costCount");
         return note;
     }
 

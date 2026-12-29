@@ -23,9 +23,9 @@ import java.util.List;
  * Slots, and what a villager wants before it opens one.
  *
  * <p>Every slot is bought. A villager rolls its demand the first time somebody asks what it
- * wants, keeps that demand forever, and opens a slot only once the whole list is delivered.
- * Nothing here re-rolls: an unaffordable villager is a villager you walk away from, which
- * is what makes the ones you have invested in worth protecting.
+ * wants, keeps it, and opens a slot only once the whole list is delivered. A player can pay
+ * to reroll a demand from the scroll, but only MAX_REROLLS times per villager, so an
+ * unaffordable villager is still mostly one you walk away from.
  *
  * <p>A demand is live from the moment a villager is below its slot cap, regardless of
  * whether the slots it already has are empty. Buying all five before handing over a single
@@ -120,6 +120,106 @@ public final class SlotRequests {
         List<BountyItem> rolled = BountyGenerator.roll(
                 unlockedSlots(tomes) + 1, villager.world.rand);
         tomes.setRequest(rolled);
+    }
+
+    /** Rerolls this villager has left. */
+    public static int rerollsLeft(ITomeKnowledge tomes) {
+        return Math.max(0, ModConfig.MAX_REROLLS - tomes.getRerolls());
+    }
+
+    /**
+     * The reroll price as a one-line {@link BountyItem}, so the same matching rules apply
+     * as to a bounty: enchanted and renamed stacks are never taken. Null when free or when
+     * the configured item does not exist.
+     */
+    public static BountyItem rerollCost() {
+        if (ModConfig.REROLL_COST_COUNT <= 0) {
+            return null;
+        }
+        String[] parts = ModConfig.REROLL_COST_ITEM.trim().split(":");
+        if (parts.length < 2) {
+            return null;
+        }
+        net.minecraft.util.ResourceLocation id =
+                new net.minecraft.util.ResourceLocation(parts[0], parts[1]);
+        if (!ForgeRegistries.ITEMS.containsKey(id)) {
+            return null;
+        }
+        int meta = 0;
+        if (parts.length >= 3) {
+            try {
+                meta = Integer.parseInt(parts[2]);
+            } catch (NumberFormatException ignored) {
+                meta = 0;
+            }
+        }
+        return new BountyItem(id, meta, ModConfig.REROLL_COST_COUNT, 0);
+    }
+
+    /** How many reroll payments the player carries, counted the same way as deliveries. */
+    private static int countCost(EntityPlayer player, BountyItem cost) {
+        return countDeliverable(player, cost);
+    }
+
+    /**
+     * The Reroll button: takes the price and gives the villager a new demand for the same
+     * slot. Items already delivered to the old demand are not returned.
+     */
+    public static void reroll(EntityPlayer player, int entityId) {
+        net.minecraft.entity.Entity entity = player.world.getEntityByID(entityId);
+        if (!(entity instanceof EntityVillager) || entity.isDead
+                || player.getDistanceSq(entity) > 64.0D) {
+            return;
+        }
+        EntityVillager villager = (EntityVillager) entity;
+        ITomeKnowledge tomes =
+                com.exiledradio.rlcraftvillagertomes.capability.CapabilityTomeKnowledge.get(villager);
+        if (tomes == null || !canUnlockMore(tomes) || tomes.getRequest().isEmpty()) {
+            return;
+        }
+        if (rerollsLeft(tomes) <= 0) {
+            Feedback.notify(player, Feedback.BAD, "No rerolls left on this villager");
+            return;
+        }
+        BountyItem cost = rerollCost();
+        if (cost != null && !player.capabilities.isCreativeMode) {
+            if (countCost(player, cost) < cost.getRequired()) {
+                Feedback.notify(player, Feedback.BAD, "A reroll costs " + cost.getRequired()
+                        + " " + cost.displayName());
+                return;
+            }
+            takeCost(player, cost);
+        }
+
+        tomes.setRequest(null);
+        tomes.setRerolls(tomes.getRerolls() + 1);
+        ensureRequest(villager, tomes);
+        QuestBinding.refreshIfLogged(player, villager, tomes);
+        if (ModConfig.PLAY_SOUNDS) {
+            villager.playSound(SoundEvents.ENTITY_VILLAGER_YES, 1.0F, 1.0F);
+        }
+        particles(villager, EnumParticleTypes.VILLAGER_HAPPY, 8);
+        int left = rerollsLeft(tomes);
+        Feedback.scroll(player, villager, tomes, Feedback.GOOD, "New request - " + left
+                + (left == 1 ? " reroll" : " rerolls") + " left");
+    }
+
+    private static void takeCost(EntityPlayer player, BountyItem cost) {
+        int owed = cost.getRequired();
+        for (int i = 0; i < player.inventory.getSizeInventory() && owed > 0; i++) {
+            if (isArmorSlot(i)) {
+                continue;
+            }
+            ItemStack stack = player.inventory.getStackInSlot(i);
+            if (stack.isEmpty() || !isSafeToAutoDeliver(stack) || !cost.matches(stack)) {
+                continue;
+            }
+            int take = Math.min(owed, stack.getCount());
+            stack.shrink(take);
+            owed -= take;
+        }
+        player.inventory.markDirty();
+        player.inventoryContainer.detectAndSendChanges();
     }
 
     /** True when this stack counts towards what the villager is still owed. */

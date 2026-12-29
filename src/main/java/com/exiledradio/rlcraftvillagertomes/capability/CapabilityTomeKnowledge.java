@@ -54,6 +54,7 @@ public final class CapabilityTomeKnowledge {
     private static final String TAG_OWED = "n";
     private static final String TAG_SLOTS = "Slots";
     private static final String TAG_WARD = "Ward";
+    private static final String TAG_REROLLS = "Rerolls";
     private static final String TAG_REQUEST = "Want";
     private static final String TAG_META = "m";
     private static final String TAG_NEED = "need";
@@ -134,6 +135,7 @@ public final class CapabilityTomeKnowledge {
 
             root.setInteger(TAG_SLOTS, instance.getUnlockedSlots());
             root.setInteger(TAG_WARD, instance.getWard());
+            root.setInteger(TAG_REROLLS, instance.getRerolls());
             NBTTagList want = new NBTTagList();
             for (BountyItem line : instance.getRequest()) {
                 NBTTagCompound tag = new NBTTagCompound();
@@ -201,6 +203,7 @@ public final class CapabilityTomeKnowledge {
             }
 
             instance.setWard(root.getInteger(TAG_WARD));
+            instance.setRerolls(root.getInteger(TAG_REROLLS));
 
             NBTTagList want = root.getTagList(TAG_REQUEST, 10);
             List<BountyItem> request = new ArrayList<BountyItem>();

@@ -83,7 +83,8 @@ public final class CureCarry {
         EntityVillager villager = (EntityVillager) event.getEntityLiving();
         ITomeKnowledge tomes = CapabilityTomeKnowledge.get(villager);
         if (tomes == null || (tomes.getWard() == 0 && tomes.count() == 0
-                && tomes.getUnlockedSlots() <= 1 && tomes.getRequest().isEmpty())) {
+                && tomes.getUnlockedSlots() <= 1 && tomes.getRequest().isEmpty()
+                && tomes.getRerolls() == 0)) {
             return;
         }
         NBTBase saved = CapabilityTomeKnowledge.TOMES.writeNBT(tomes, null);

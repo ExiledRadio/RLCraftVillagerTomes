@@ -381,6 +381,40 @@ public final class TomeLearningHandler {
      * slots it has, its chance figures when chance is on, and its ward - all on a bounty
      * scroll the client unrolls ({@code client.GuiBountyNote}) rather than in chat.
      */
+    /**
+     * The bounty key: the same scroll a sneak-click with an empty hand shows, for the
+     * villager the player is looking at. Re-checked here, since the client only says which
+     * entity it was aiming at.
+     */
+    public static void showBounty(EntityPlayer player, int entityId) {
+        if (!ModConfig.ENABLE_LEARNING) {
+            return;
+        }
+        net.minecraft.entity.Entity entity = player.world.getEntityByID(entityId);
+        if (!(entity instanceof EntityVillager) || entity.isDead
+                || player.getDistanceSq(entity) > 64.0D) {
+            return;
+        }
+        EntityVillager villager = (EntityVillager) entity;
+        ITomeKnowledge tomes = CapabilityTomeKnowledge.get(villager);
+        if (tomes == null) {
+            return;
+        }
+        String blocker = findVillagerBlocker(villager);
+        if (blocker != null) {
+            // Not refuse(): that can take the held item, and nothing was offered here.
+            if (ModConfig.PLAY_SOUNDS) {
+                villager.playSound(SoundEvents.ENTITY_VILLAGER_NO, 1.0F, 1.0F);
+            }
+            if (ModConfig.ANNOUNCE_REJECTED) {
+                Feedback.notify(player, Feedback.WARN, blocker);
+            }
+            return;
+        }
+        SlotRequests.ensureRequest(villager, tomes);
+        reportChance(player, villager, tomes);
+    }
+
     private static void reportChance(EntityPlayer player, EntityVillager villager,
                                      ITomeKnowledge tomes) {
         if (player instanceof net.minecraft.entity.player.EntityPlayerMP) {
